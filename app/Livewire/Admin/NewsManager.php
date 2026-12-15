@@ -68,7 +68,13 @@ class NewsManager extends Component
 
     public function syncJatimprovNews(JatimprovArticleService $service, int $limit = 25, int $pages = 5, int $startPage = 1): void
     {
-        $result = $service->sync(limit: $limit, maxPages: $pages, startPage: $startPage);
+        try {
+            $result = $service->sync(limit: $limit, maxPages: $pages, startPage: $startPage);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('syncJatimprovNews error: ' . $e->getMessage());
+            session()->flash('error', 'Terjadi kesalahan saat sinkronisasi: ' . class_basename($e) . ' — ' . \Illuminate\Support\Str::limit($e->getMessage(), 120));
+            return;
+        }
 
         if (! ($result['success'] ?? false)) {
             session()->flash('error', $result['message'] ?? 'Gagal melakukan sinkronisasi artikel dari Diskominfo Jatim.');

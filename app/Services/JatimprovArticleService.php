@@ -31,7 +31,15 @@ class JatimprovArticleService
         $pagesScanned = 0;
         $importedArticles = [];
 
-        $adminId = auth()->id() ?? User::first()?->id;
+        $adminId = auth()->id();
+        if (! $adminId) {
+            try {
+                $adminId = User::first()?->id;
+            } catch (\Throwable $e) {
+                Log::warning('JatimprovArticleService: cannot resolve admin ID, using null.');
+                $adminId = null;
+            }
+        }
 
         for ($page = $startPage; $page < ($startPage + $maxPages); $page++) {
             $pageUrl = $page === 1
@@ -212,16 +220,30 @@ class JatimprovArticleService
     {
         $data = [];
 
-        // 1. Try to parse JSON-LD NewsArticle
-        if (preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $html, $m)) {
-            $json = json_decode($m[1], true);
-            if (is_array($json) && ($json['@type'] ?? '') === 'NewsArticle') {
-                $data['headline'] = $json['headline'] ?? null;
-                $data['description'] = $json['description'] ?? null;
-                $data['body'] = $json['articleBody'] ?? null;
-                $data['image'] = is_array($json['image'] ?? null) ? ($json['image'][0] ?? null) : ($json['image'] ?? null);
-                $data['datePublished'] = $json['datePublished'] ?? null;
-                $data['keywords'] = $json['keywords'] ?? [];
+        // 1. Try to parse JSON-LD NewsArticle (search ALL blocks, not just the first)
+        if (preg_match_all('/<script type="application\/ld\+json">(.*?)<\/script>/s', $html, $matches)) {
+            foreach ($matches[1] as $rawJson) {
+                $json = json_decode($rawJson, true);
+                if (! is_array($json)) {
+                    continue;
+                }
+
+                // Handle @graph wrapper: some pages bundle all schemas in one block
+                $candidates = isset($json['@graph']) && is_array($json['@graph'])
+                    ? $json['@graph']
+                    : [$json];
+
+                foreach ($candidates as $item) {
+                    if (($item['@type'] ?? '') === 'NewsArticle') {
+                        $data['headline'] = $item['headline'] ?? null;
+                        $data['description'] = $item['description'] ?? null;
+                        $data['body'] = $item['articleBody'] ?? null;
+                        $data['image'] = is_array($item['image'] ?? null) ? ($item['image'][0] ?? null) : ($item['image'] ?? null);
+                        $data['datePublished'] = $item['datePublished'] ?? null;
+                        $data['keywords'] = $item['keywords'] ?? [];
+                        break 2;
+                    }
+                }
             }
         }
 
@@ -236,6 +258,10 @@ class JatimprovArticleService
 
         if (empty($data['image']) && preg_match('/<meta property="og:image" content="([^"]+)"/i', $html, $m)) {
             $data['image'] = $m[1];
+        }
+
+        if (empty($data['datePublished']) && preg_match('/<meta property="article:published_time" content="([^"]+)"/i', $html, $m)) {
+            $data['datePublished'] = $m[1];
         }
 
         if (empty($data['body'])) {

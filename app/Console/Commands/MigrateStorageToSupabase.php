@@ -41,8 +41,8 @@ class MigrateStorageToSupabase extends Command
             $this->line('  AWS_SECRET_ACCESS_KEY=<Secret Access Key dari Supabase>');
             $this->line('  AWS_DEFAULT_REGION=ap-southeast-1');
             $this->line('  AWS_BUCKET=lenterasandi');
-            $this->line('  AWS_ENDPOINT=https://zqkftcrmochjsszttcxr.supabase.co/storage/v1/s3');
-            $this->line('  AWS_URL=https://zqkftcrmochjsszttcxr.supabase.co/storage/v1/object/public/lenterasandi');
+            $this->line('  AWS_ENDPOINT=https://<project-id>.supabase.co/storage/v1/s3');
+            $this->line('  AWS_URL=https://<project-id>.supabase.co/storage/v1/object/public/lenterasandi');
             $this->line('  AWS_USE_PATH_STYLE_ENDPOINT=true');
             return Command::FAILURE;
         }
